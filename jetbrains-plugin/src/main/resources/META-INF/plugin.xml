@@ -1,0 +1,21 @@
+<idea-plugin>
+  <id>io.github.prapeller.codex-full-diff</id>
+  <name>Codex Full Diff</name>
+  <version>0.2.0</version>
+  <vendor url="https://github.com/prapeller/codex-full-diff">prapeller</vendor>
+  <description><![CDATA[
+    <p>Run Codex Full Diff in its own tool window with full-file approval diffs, chat rollback, and file navigation.</p>
+    <p>Open <b>View | Tool Windows | Codex Full Diff</b>. The plugin prepares the ACP adapter on first use.
+    Use <b>Limits</b> to see your Codex usage and <b>Update ACP</b> to check for a compatible adapter update.</p>
+    <p>Requires JetBrains AI Assistant and a Codex account with access to the agent.</p>
+  ]]></description>
+  <idea-version since-build="253.30387.1" until-build="253.30387.*"/>
+  <depends>com.intellij.modules.platform</depends>
+  <depends>com.intellij.ml.llm</depends>
+  <extensions defaultExtensionNs="com.intellij">
+    <postStartupActivity implementation="io.github.prapeller.codexfulldiff.CodexToolWindow$RegisterAgent"/>
+    <toolWindow id="Codex Full Diff" anchor="right"
+                factoryClass="io.github.prapeller.codexfulldiff.CodexToolWindow"/>
+    <aiChatToggleProvider implementation="io.github.prapeller.codexfulldiff.LimitsToolbarProvider"/>
+  </extensions>
+</idea-plugin>

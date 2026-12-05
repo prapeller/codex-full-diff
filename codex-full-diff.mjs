@@ -29,7 +29,7 @@ import { readdir as listJetBrainsHistory, readFile as readJetBrainsFile } from "
 import { join as jetBrainsPath } from "node:path";
 
 const jetBrainsHistoryDir = ${JSON.stringify(historyDir)};
-const jetBrainsAgentId = "acp.codex-full-diff";
+const jetBrainsAgentId = process.env.CODEX_FULL_DIFF_AGENT_ID || "acp.codex-full-diff";
 const jetBrainsChats = new WeakMap();
 
 async function findJetBrainsChat(sessionState) {

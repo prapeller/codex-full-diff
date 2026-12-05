@@ -1,10 +1,24 @@
 # Codex Full Diff
 
-Codex Full Diff runs [Codex ACP](https://github.com/agentclientprotocol/codex-acp) in JetBrains AI Chat and shows the complete file before and after each proposed text edit. Each approval applies to a single file. The launcher cancels an edit if it cannot build a complete preview.
+Codex Full Diff runs [Codex ACP](https://github.com/agentclientprotocol/codex-acp) in JetBrains IDEs and shows the complete file before and after each proposed text edit. Each approval applies to a single file. The launcher cancels an edit if it cannot build a complete preview.
 
 Local file references show a project-relative path in the answer, or an absolute path for files outside the project. The corresponding IDE file links appear under **Files referenced in the answer**. The launcher includes the cited line in the ACP event. PyCharm 2025.3 opens the file from the list at file level.
 
-## Install
+## JetBrains plugin
+
+Open **View → Tool Windows → Codex Full Diff** after installing the plugin. It uses JetBrains AI Assistant for the chat and prepares Node.js, the patched ACP adapter, and chat rollback automatically on first use. Sign in to Codex when prompted.
+
+Use **Limits** under the message field to see your remaining short and weekly usage and their reset times. **Update ACP** checks npm for a newer adapter and activates it for new connections after the full-diff launcher accepts it. The plugin keeps the installed version available if the update fails.
+
+The current build targets PyCharm `253.30387.*` with JetBrains AI Assistant enabled. To build the installable ZIP locally, pass both installation directories.
+
+```sh
+bash jetbrains-plugin/build.sh /path/to/pycharm /path/to/ml-llm
+```
+
+Open **Settings → Plugins → Install Plugin from Disk** and select `jetbrains-plugin/build/codex-full-diff-jetbrains.zip`.
+
+## Install only the ACP launcher
 
 Use Node.js 24 or newer. Run the Bash installer from the npm release.
 
