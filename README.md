@@ -2,6 +2,8 @@
 
 Codex Full Diff runs [Codex ACP](https://github.com/agentclientprotocol/codex-acp) in JetBrains AI Chat and shows the complete file before and after each proposed text edit. Each approval applies to a single file. The launcher cancels an edit if it cannot build a complete preview.
 
+Local file references show a project-relative path in the answer, or an absolute path for files outside the project. The corresponding IDE file links appear under **Files referenced in the answer**. The launcher includes the cited line in the ACP event. PyCharm 2025.3 opens the file from the list at file level.
+
 ## Install
 
 Use Node.js 24 or newer. Run the Bash installer from the npm release.

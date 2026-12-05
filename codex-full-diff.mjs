@@ -136,7 +136,134 @@ async function syncJetBrainsChatHistory(agent, sessionState, params, signal) {
 }
 `;
 
+const fileReferencesSupport = String.raw`
+import { statSync as statReferenceFile } from "node:fs";
+import {
+  isAbsolute as isReferencePathAbsolute,
+  relative as relativeReferencePath,
+  resolve as resolveReferencePath,
+  sep as referencePathSeparator
+} from "node:path";
+import { fileURLToPath as referenceFileURLToPath } from "node:url";
+
+const jetBrainsMarkdownLink = /(?<![!\\])\[(?:\\.|[^\]\\\r\n])+\]\((?:<((?:\\.|[^>\\\r\n])+)>|((?:\\.|[^\s()\\])+))\)/;
+const jetBrainsMarkdownLinkAt = new RegExp(jetBrainsMarkdownLink.source, "y");
+
+function readJetBrainsMarkdownLink(text, index) {
+  jetBrainsMarkdownLinkAt.lastIndex = index;
+  const match = jetBrainsMarkdownLinkAt.exec(text);
+  if (match) return match;
+
+  // A local link can straddle deltas. Only hold back the current line.
+  const remaining = text.slice(index, index + MAX_CITATION_LENGTH);
+  if (remaining.length < text.length - index || /[\r\n]/.test(remaining)) return null;
+  const bracket = remaining.indexOf("]");
+  if (bracket < 0 || bracket === remaining.length - 1) return "partial";
+  return remaining[bracket + 1] === "(" && !remaining.includes(")", bracket + 2) ? "partial" : null;
+}
+
+function jetBrainsFileLocation(destination, cwd) {
+  const target = destination.replace(/\\([\\()<>])/g, "$1");
+  const suffix = /(?::(\d+)(?::\d+)?|#L(\d+)(?:-L\d+)?)$/.exec(target);
+  const line = Number(suffix?.[1] ?? suffix?.[2]);
+  const file = suffix ? target.slice(0, suffix.index) : target;
+  if (!file || /^(?:#|\/\/|\\\\)/.test(file)) return null;
+
+  try {
+    let absolutePath;
+    if (file.startsWith("file:")) {
+      const uri = new URL(file);
+      if (uri.hostname && uri.hostname !== "localhost") return null;
+      absolutePath = referenceFileURLToPath(uri);
+    } else {
+      if (!isReferencePathAbsolute(file) && /^[A-Za-z][\w+.-]*:/.test(file)) return null;
+      absolutePath = resolveReferencePath(cwd, decodeURIComponent(file));
+    }
+    if (!statReferenceFile(absolutePath, { throwIfNoEntry: false })?.isFile()) return null;
+    const location = { path: absolutePath };
+    if (Number.isInteger(line) && line > 0 && line <= 4294967295) location.line = line;
+    return location;
+  } catch {
+    // Unavailable files and malformed destinations do not interrupt the chat.
+    return null;
+  }
+}
+
+function jetBrainsPathLabel(location, projectRoot) {
+  const relative = relativeReferencePath(projectRoot, location.path);
+  const inProject = relative && relative !== ".." &&
+    !relative.startsWith(".." + referencePathSeparator) && !isReferencePathAbsolute(relative);
+  const path = inProject ? relative.split(referencePathSeparator).join("/") : location.path;
+  const label = location.line === undefined ? path : path + ":" + location.line;
+  const ticks = label.match(/\x60+/g) ?? [];
+  if (ticks.length === 0) return "\x60" + label + "\x60";
+  const fence = "\x60".repeat(1 + Math.max(...ticks.map((run) => run.length)));
+  return fence + " " + label + " " + fence;
+}
+
+function renderJetBrainsAnswer(text, cwd, projectRoot) {
+  const stream = new FileCitationStream();
+  stream.jetBrainsProjectRoot = projectRoot;
+  return stream.push(text, cwd) + stream.flush();
+}
+
+function jetBrainsFileReferenceUpdate(item, cwd) {
+  const links = renderFileCitations(item.text, cwd)
+    .replace(/(?<!\x60)(\x60+)(?!\x60)[\s\S]*?(?<!\x60)\1(?!\x60)/g, "");
+  const locations = new Map();
+  for (const [, angleTarget, bareTarget] of links.matchAll(new RegExp(jetBrainsMarkdownLink.source, "g"))) {
+    const location = jetBrainsFileLocation(angleTarget ?? bareTarget, cwd);
+    if (location && locations.get(location.path)?.line === undefined) {
+      locations.set(location.path, location);
+    }
+  }
+
+  if (locations.size === 0) return null;
+  return {
+    sessionUpdate: "tool_call",
+    toolCallId: "file-references-" + item.id,
+    title: "Files referenced in the answer",
+    kind: "read",
+    status: "completed",
+    locations: [...locations.values()]
+  };
+}
+`;
+
 function patchBridge(source) {
+  source = replaceOnce(source, `      const before = index > 0 ? text[index - 1] : this.previous;`, `      const before = index > 0 ? text[index - 1] : this.previous;
+      if (this.jetBrainsProjectRoot !== void 0 && this.codeRun === 0 &&
+          char === "[" && before !== "!" && before !== "\\\\") {
+        const match = readJetBrainsMarkdownLink(text, index);
+        if (match === "partial") break;
+        if (match !== null) {
+          const location = jetBrainsFileLocation(match[1] ?? match[2], cwd);
+          output2 += location ? jetBrainsPathLabel(location, this.jetBrainsProjectRoot) : match[0];
+          index += match[0].length;
+          continue;
+        }
+      }`);
+  source = replaceOnce(source, `        output2 += markdownFileLink(citation.path, cwd);`, `        const location = this.jetBrainsProjectRoot === void 0 ? null : jetBrainsFileLocation(citation.path, cwd);
+        output2 += location ? jetBrainsPathLabel(location, this.jetBrainsProjectRoot) : markdownFileLink(citation.path, cwd);`);
+  source = replaceOnce(source, `      citations = new FileCitationStream();
+      streams.agentMessageCitations.set(event.itemId, citations);`, `      citations = new FileCitationStream();
+      if (this.session.protocolVersion === 1) citations.jetBrainsProjectRoot = this.sessionState.cwd;
+      streams.agentMessageCitations.set(event.itemId, citations);`);
+  source = replaceOnce(source, `    const text = citations ? citations.flush() : renderFileCitations(item.text, this.workingDirectory(threadId));`, `    const renderText = this.session.protocolVersion === 1 ? renderJetBrainsAnswer : renderFileCitations;
+    const text = citations ? citations.flush() : renderText(item.text, this.workingDirectory(threadId), this.sessionState.cwd);`);
+  source = replaceOnce(source, `          content: { type: "text", text: renderFileCitations(item.text, sessionState.cwd) },`, `          content: { type: "text", text: (this.protocolVersion === 1 ? renderJetBrainsAnswer : renderFileCitations)(item.text, sessionState.cwd, sessionState.cwd) },`);
+  source = replaceOnce(source, `    if (updateEvent) {
+      await this.publishUpdate(updateEvent, this.subagents.notificationSessionId(notification));
+    }
+    if (finishTerminal) {`, `    if (updateEvent) {
+      await this.publishUpdate(updateEvent, this.subagents.notificationSessionId(notification));
+    }
+    if (this.session.protocolVersion === 1 && notification.method === "item/completed" &&
+        notification.params.item.type === "agentMessage") {
+      const references = jetBrainsFileReferenceUpdate(notification.params.item, this.workingDirectory(threadId));
+      if (references) await this.publishUpdate(references, this.subagents.notificationSessionId(notification));
+    }
+    if (finishTerminal) {`);
   source = replaceOnce(source, `    const sessionState = this.getSessionState(params.sessionId);
     const clearing = sessionState.promptSuggestions?.clear();`, `    const sessionState = this.getSessionState(params.sessionId);
     const jetBrainsPromptId = this.protocolVersion === 1 && insertion === void 0
@@ -208,7 +335,7 @@ function patchBridge(source) {
           ...FileChangeReporter.permission(params, item),
           result: preview
         }),`);
-  return source + "\n" + chatHistorySupport;
+  return source + "\n" + chatHistorySupport + fileReferencesSupport;
 }
 
 if (args.length === 1 && args[0] === '--print-acp-config') {
