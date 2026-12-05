@@ -12,7 +12,8 @@
         "@agentclientprotocol/codex-acp": "2.13.0"
       },
       "bin": {
-        "codex-full-diff": "codex-full-diff.mjs"
+        "codex-full-diff": "codex-full-diff.mjs",
+        "codex-full-diff-install": "install.sh"
       },
       "engines": {
         "node": ">=24"

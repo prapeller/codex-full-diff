@@ -4,7 +4,19 @@ Codex Full Diff runs [Codex ACP](https://github.com/agentclientprotocol/codex-ac
 
 ## Install
 
-Use Node.js 24 or newer. Install the release and print the agent configuration.
+Use Node.js 24 or newer. Run the Bash installer from the npm release.
+
+```sh
+npx --yes --package codex-full-diff@0.1.0 codex-full-diff-install
+```
+
+From a checkout, run `bash install.sh`. The installer copies the launcher and its locked dependencies into `~/.local/share/codex-full-diff` or the corresponding `XDG_DATA_HOME` directory. It adds `codex-full-diff` to `~/.jetbrains/acp.json` and preserves the other agent entries. Open a new JetBrains AI Chat and select `codex-full-diff`.
+
+If `node` on your `PATH` is older, set `CODEX_FULL_DIFF_NODE` to the absolute path of a Node.js 24 or newer executable when running `bash install.sh`.
+
+### Manual setup
+
+To register the agent yourself, install the package and print the configuration.
 
 ```sh
 npm install --global codex-full-diff@0.1.0
@@ -17,14 +29,14 @@ The package uses Codex ACP 2.13.0 and Codex CLI 0.172.0. Use the usual Codex sig
 
 ## Sync PyCharm chat rollback
 
-To let the launcher sync chat history when PyCharm rolls back a message, generate the configuration with the absolute path to the IDE's `aia-task-history` directory. For example, on Linux with PyCharm 2025.3:
+Pass `--history-dir` with the absolute path to the IDE's `aia-task-history` directory. On Linux, this is the default cache path for PyCharm 2025.3.
 
 ```sh
-codex-full-diff --print-acp-config \
+npx --yes --package codex-full-diff@0.1.0 codex-full-diff-install \
   --history-dir "$HOME/.cache/JetBrains/PyCharm2025.3/aia-task-history"
 ```
 
-Use the generated entry and start a new chat. The launcher reads the local journal for the matching chat and applies the rollback to Codex before the next request. This covers messages sent through the configured launcher after enabling sync. The option uses the JetBrains AI Chat journal format found in PyCharm 2025.3.
+The same flag works with `bash install.sh` and `codex-full-diff --print-acp-config`. Start a new chat after updating the agent configuration. The launcher reads the local journal for the matching chat and applies the rollback to Codex before the next request. This covers messages sent through the configured launcher after enabling sync. The option uses the JetBrains AI Chat journal format found in PyCharm 2025.3.
 
 ## License
 

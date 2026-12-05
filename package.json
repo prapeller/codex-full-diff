@@ -9,10 +9,12 @@
     "url": "git+https://github.com/prapeller/codex-full-diff.git"
   },
   "bin": {
-    "codex-full-diff": "codex-full-diff.mjs"
+    "codex-full-diff": "codex-full-diff.mjs",
+    "codex-full-diff-install": "install.sh"
   },
   "files": [
     "codex-full-diff.mjs",
+    "install.sh",
     "npm-shrinkwrap.json"
   ],
   "engines": {
