@@ -1,0 +1,28 @@
+{
+  "name": "codex-full-diff",
+  "version": "0.1.0",
+  "description": "JetBrains ACP launcher for Codex with full-file approval previews",
+  "license": "Apache-2.0",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/prapeller/codex-full-diff.git"
+  },
+  "bin": {
+    "codex-full-diff": "codex-full-diff.mjs"
+  },
+  "files": [
+    "codex-full-diff.mjs",
+    "npm-shrinkwrap.json"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "@agentclientprotocol/codex-acp": "2.13.0"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  }
+}
